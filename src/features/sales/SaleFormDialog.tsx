@@ -589,6 +589,10 @@ export function SaleFormDialog({
   useEffect(() => {
     if (!open) return;
 
+    if (selectedProduct && !manualDraftPrice) {
+      const parsed = Number(quantity);
+      setUnitPrice(getAutomaticPrice(selectedProduct, clientType, Number.isInteger(parsed) && parsed > 0 ? parsed : 1));
+    }
     setDetails((current) =>
       current.map((detail) => {
         if (isAdmin && detail.manualPrice) return detail;
@@ -602,7 +606,7 @@ export function SaleFormDialog({
           : detail;
       }),
     );
-  }, [open, isAdmin, productMap, clientType, sale]);
+  }, [open, isAdmin, productMap, clientType, sale, selectedProduct, manualDraftPrice, quantity]);
 
   useEffect(() => {
     if (

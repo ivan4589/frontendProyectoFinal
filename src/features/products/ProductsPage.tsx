@@ -78,6 +78,7 @@ import { CategoriesDialog } from "./CategoriesDialog";
 import ImageIcon from "@mui/icons-material/Image";
 import { getImageUrl } from "../../utils/getImageUrl";
 import { requestEconomicReason } from "../../utils/economicOperation";
+import { buildProductUpdate, hasPriceChanges } from "./productPricing";
 import type {
   CreateProductFromPurchaseState,
   ReturnToPurchaseState,
@@ -193,6 +194,7 @@ export function ProductsPage() {
   const [categoriesDialogOpen, setCategoriesDialogOpen] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [productFormError, setProductFormError] = useState<string | null>(null);
+  const [productSuccess, setProductSuccess] = useState<string | null>(null);
   const [categoryError, setCategoryError] = useState<string | null>(null);
   const [spreadsheetDialogOpen, setSpreadsheetDialogOpen] = useState(false);
   const [spreadsheetMessage, setSpreadsheetMessage] = useState<string | null>(null);
@@ -370,8 +372,15 @@ export function ProductsPage() {
   const updateProductMutation = useMutation({
     mutationFn: ({ id, data }: { id: string; data: UpdateProductRequest }) =>
       updateProduct(id, data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["products"] });
+    onSuccess: async (updatedProduct) => {
+      queryClient.setQueriesData<Product[]>({ queryKey: ["products"] }, current =>
+        current?.map(item => item.id === updatedProduct.id ? { ...item, ...updatedProduct } : item),
+      );
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["products"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
+      ]);
+      setProductSuccess("Producto actualizado correctamente. Los precios vigentes están disponibles para nuevas ventas.");
       setProductDialogOpen(false);
       setSelectedProduct(null);
       setProductFormError(null);
@@ -514,19 +523,19 @@ export function ProductsPage() {
 
   const handleSubmitProduct = (data: CreateProductRequest) => {
     if (selectedProduct) {
-      const priceFields: Array<keyof CreateProductRequest> = [
-        'purchasePrice', 'priceNormal', 'priceCamino', 'priceEspecial', 'priceMayorista',
-      ];
-      const changedPrices = priceFields.some((field) =>
-        data[field] !== undefined && Number(data[field]) !== Number(selectedProduct[field as keyof Product]),
-      );
+      const patch = buildProductUpdate(data, selectedProduct);
+      const changedPrices = hasPriceChanges(patch);
       const changeReason = changedPrices
         ? requestEconomicReason(`cambiar precios del producto ${selectedProduct.name}`)
         : undefined;
-      if (changedPrices && !changeReason) return;
+      if (changedPrices && !changeReason) {
+        setProductFormError("No se guardaron los cambios: debes indicar y confirmar el motivo de modificación de precios.");
+        return;
+      }
+      setProductFormError(null);
       updateProductMutation.mutate({
         id: selectedProduct.id,
-        data: { ...data, changeReason: changeReason || undefined },
+        data: { ...patch, changeReason: changeReason || undefined },
       });
       return;
     }
@@ -680,6 +689,12 @@ export function ProductsPage() {
           </Typography>
         </Card>}
       </Box>
+
+      {productSuccess && (
+        <Alert severity="success" onClose={() => setProductSuccess(null)} sx={{ mb: 2 }}>
+          {productSuccess}
+        </Alert>
+      )}
 
       {spreadsheetMessage && (
         <Alert severity="success" onClose={() => setSpreadsheetMessage(null)} sx={{ mb: 2 }}>

@@ -630,9 +630,13 @@ export function PurchasesPage() {
       setActionError(null);
     },
 
-    onError: (mutationError) => {
-      setActionError(getErrorMessage(mutationError));
+    onError: async (mutationError) => {
+      const status = (mutationError as { response?: { status?: number } }).response?.status;
+      setActionError(status === 409
+        ? getErrorMessage(mutationError) + ' No se confirmó la recepción. Revisa los precios de la compra y vuelve a intentarlo.'
+        : getErrorMessage(mutationError));
       setConfirmAction(null);
+      if (status === 409) await refreshPurchasesAndProducts();
     },
   });
 

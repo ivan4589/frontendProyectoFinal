@@ -16,6 +16,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { uploadProductImage } from '../../api/uploads.api';
 import { getImageUrl } from '../../utils/getImageUrl';
+import { parseProductPrices } from './productPricing';
 import type { Provider } from '../../types/provider.types';
 import type {
   Category,
@@ -72,14 +73,6 @@ const integerSlotProps = {
     inputMode: 'numeric' as const,
   },
 };
-
-function numberOrZero(value: number | '') {
-  if (value === '') return 0;
-
-  const parsed = Number(value);
-
-  return Number.isNaN(parsed) ? 0 : parsed;
-}
 
 function numberOrUndefined(value: number | '') {
   if (value === '') return undefined;
@@ -267,6 +260,7 @@ export function ProductFormDialog({
         return;
       }
 
+      const prices = parseProductPrices(values);
       let finalImageUrl = currentImageUrl || undefined;
 
       if (selectedImageFile) {
@@ -284,13 +278,8 @@ export function ProductFormDialog({
         categoryId: values.categoryId,
         subCategoryId: values.subCategoryId || (product ? null : undefined),
         weight: values.weight.trim() || undefined,
-        purchasePrice: numberOrZero(values.purchasePrice),
-        priceNormal: numberOrZero(values.priceNormal),
-        priceCamino: numberOrZero(values.priceCamino),
-        priceEspecial: numberOrZero(values.priceEspecial),
-        priceMayorista: numberOrUndefined(values.priceMayorista),
-        minQuantityWholesale: numberOrUndefined(values.minQuantityWholesale),
-        stock: numberOrUndefined(values.stock),
+        ...prices,
+        stock: product ? undefined : numberOrUndefined(values.stock),
         minStock: numberOrUndefined(values.minStock),
         unit: values.unit.trim() || 'UNIDAD',
         reserveQuantity: numberOrUndefined(values.reserveQuantity),
@@ -315,7 +304,7 @@ export function ProductFormDialog({
         <DialogContent dividers>
           {(error || localError) && (
             <Alert severity="error" sx={{ mb: 2 }}>
-              {error || localError}
+              {localError || error}
             </Alert>
           )}
 
@@ -521,7 +510,7 @@ export function ProductFormDialog({
               type="number"
               label="Precio compra"
               slotProps={decimalSlotProps}
-              {...register('purchasePrice', { valueAsNumber: true })}
+              {...register('purchasePrice', { setValueAs: (value: string) => value === '' ? '' : Number(value) })}
             />
 
             <TextField
@@ -529,7 +518,7 @@ export function ProductFormDialog({
               type="number"
               label="Precio normal"
               slotProps={decimalSlotProps}
-              {...register('priceNormal', { valueAsNumber: true })}
+              {...register('priceNormal', { setValueAs: (value: string) => value === '' ? '' : Number(value) })}
             />
 
             <TextField
@@ -537,7 +526,7 @@ export function ProductFormDialog({
               type="number"
               label="Precio camino"
               slotProps={decimalSlotProps}
-              {...register('priceCamino', { valueAsNumber: true })}
+              {...register('priceCamino', { setValueAs: (value: string) => value === '' ? '' : Number(value) })}
             />
 
             <TextField
@@ -545,7 +534,7 @@ export function ProductFormDialog({
               type="number"
               label="Precio especial"
               slotProps={decimalSlotProps}
-              {...register('priceEspecial', { valueAsNumber: true })}
+              {...register('priceEspecial', { setValueAs: (value: string) => value === '' ? '' : Number(value) })}
             />
 
             <TextField
@@ -553,7 +542,8 @@ export function ProductFormDialog({
               type="number"
               label="Precio mayorista"
               slotProps={decimalSlotProps}
-              {...register('priceMayorista', { valueAsNumber: true })}
+              {...register('priceMayorista', { setValueAs: (value: string) => value === '' ? '' : Number(value) })}
+              helperText="Deja ambos campos mayoristas vacíos para desactivar."
             />
 
             <TextField
@@ -561,13 +551,16 @@ export function ProductFormDialog({
               type="number"
               label="Cantidad mínima mayorista"
               slotProps={integerSlotProps}
-              {...register('minQuantityWholesale', { valueAsNumber: true })}
+              {...register('minQuantityWholesale', { setValueAs: (value: string) => value === '' ? '' : Number(value) })}
+              helperText="Deja ambos campos mayoristas vacíos para desactivar."
             />
 
             <TextField
               fullWidth
               type="number"
               label="Stock actual"
+              disabled={Boolean(product)}
+              helperText={product ? 'El stock se modifica mediante movimientos de almacén.' : undefined}
               slotProps={decimalSlotProps}
               {...register('stock', { valueAsNumber: true })}
             />
