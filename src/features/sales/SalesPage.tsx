@@ -389,6 +389,8 @@ export function SalesPage() {
     isLoading: productsLoading,
     isError: productsIsError,
     error: productsError,
+    refetch: refetchProducts,
+    isFetching: productsFetching,
   } = useQuery({
     queryKey: ['products'],
     queryFn: () => getProducts(),
@@ -648,7 +650,13 @@ export function SalesPage() {
     onError: (mutationError) => setActionError(getErrorMessage(mutationError)),
   });
 
-  const handleCreateSale = () => {
+  const handleCreateSale = async () => {
+    setActionError(null);
+    const result = await refetchProducts();
+    if (result.isError) {
+      setActionError("No se pudo actualizar el catálogo de precios. Intenta nuevamente antes de registrar una venta.");
+      return;
+    }
     setSelectedSale(null);
     setFormError(null);
     setFormOpen(true);
@@ -1221,6 +1229,7 @@ export function SalesPage() {
                 variant="contained"
                 startIcon={<AddIcon />}
                 onClick={handleCreateSale}
+                disabled={productsFetching}
                 sx={{
                   backgroundColor:
                     '#005b3f',
