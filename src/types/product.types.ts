@@ -78,7 +78,9 @@ export interface CreateProductRequest {
   imageUrl?: string;
 }
 
-export interface UpdateProductRequest extends Partial<CreateProductRequest> {
+export interface UpdateProductRequest extends Partial<Omit<CreateProductRequest, 'priceMayorista' | 'minQuantityWholesale'>> {
+  priceMayorista?: number | null;
+  minQuantityWholesale?: number | null;
   changeReason?: string;
 }
 
